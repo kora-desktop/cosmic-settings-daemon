@@ -197,8 +197,6 @@ pub enum Action {
 pub enum System {
     /// Opens the application library
     AppLibrary,
-    /// Asks Kora about the text selected in the focused app
-    AskSelection,
     /// Decreases screen brightness
     BrightnessDown,
     /// Increases screen brightness
