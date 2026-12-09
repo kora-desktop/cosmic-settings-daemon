@@ -177,7 +177,9 @@ tasks:
     aliases:
       - test
     cmds:
-      - cargo test -- --show-output
+      # A bare `cargo test` runs the daemon's tests alone. The shortcut data it ships is
+      # checked in `config`.
+      - cargo test -p cosmic-settings-daemon -p cosmic-settings-config -- --show-output
 
   test:one:
     desc: Run a single test - E.g. go-task test:one TEST=<test>
