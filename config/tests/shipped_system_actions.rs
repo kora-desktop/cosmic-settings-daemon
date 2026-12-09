@@ -35,12 +35,14 @@ fn chat_panel_opens_chord_the_way_the_launcher_does() {
     let log = root.join("log");
     stub(&bin, &log, "kora-launch");
     stub(&bin, &log, "gtk-launch");
-    let run = |workspaces: &str| {
+    stub(&bin, &log, "kora-panel");
+    let run = |workspaces: &str, selection: &str| {
         let _ = fs::remove_file(&log);
         let status = Command::new("/bin/sh")
             .args(["-c", command])
             .env("PATH", &bin)
             .env("COSMIC_WORKSPACES", workspaces)
+            .env("KORA_FOCUSED_SELECTION", selection)
             .status()
             .unwrap();
         assert!(status.success(), "{command}");
@@ -49,10 +51,13 @@ fn chat_panel_opens_chord_the_way_the_launcher_does() {
 
     // With workspaces it starts in the active one, as icetron's `AppStart` does from the machine.
     assert_eq!(
-        run("1"),
+        run("1", ""),
         "kora-launch -- gtk-launch inc.kora.Chord.desktop\n"
     );
-    assert_eq!(run(""), "gtk-launch inc.kora.Chord.desktop\n");
+    assert_eq!(run("", ""), "gtk-launch inc.kora.Chord.desktop\n");
+
+    // When the focused window holds the selection, the panel asks Kora about it instead.
+    assert_eq!(run("1", "1"), "kora-panel ask-selection\n");
 
     fs::remove_dir_all(&root).unwrap();
 }
