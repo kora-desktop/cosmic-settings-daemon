@@ -18,6 +18,8 @@
     Calculator: "gnome-calculator || kcalc || galculator",
     /// Toggles display mode
     DisplayToggle: "cosmic-osd display",
+    /// Opens Kora's emoji picker over the focused window, or closes it
+    EmojiPicker: "kora-panel emoji",
     /// Switch between input sources
     InputSourceSwitch: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon InputSourceSwitch",
     /// Opens the home folder in a system default file browser
