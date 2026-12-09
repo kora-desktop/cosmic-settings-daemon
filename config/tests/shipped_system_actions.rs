@@ -28,6 +28,8 @@ fn chat_panel_opens_chord_the_way_the_launcher_does() {
     }
 
     let actions = shortcuts::system_actions(&shortcuts::context().unwrap());
+    // The panel reads the selection and the focused window for Ask Kora.
+    assert_eq!(actions[&System::AskSelection], "kora-panel ask-selection");
     let command = &actions[&System::ChatPanel];
 
     let bin = root.join("bin");

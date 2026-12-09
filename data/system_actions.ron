@@ -1,6 +1,8 @@
 {
     /// Opens the application library (AgentOS all-apps view)
     AppLibrary: "kora-launcher apps",
+    /// Asks Kora about the text selected in the focused app
+    AskSelection: "kora-panel ask-selection",
     /// Opens Chord, or brings its window forward. It is an app, so it starts in the
     /// active workspace the way the launcher starts apps, never on the machine.
     ChatPanel: "case \"$COSMIC_WORKSPACES\" in 1|true|yes|on) exec kora-launch -- gtk-launch inc.kora.Chord.desktop ;; *) exec gtk-launch inc.kora.Chord.desktop ;; esac",
