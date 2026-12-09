@@ -1,3 +1,11 @@
+# [1.14.0](https://github.com/kora-desktop/cosmic-settings-daemon/compare/v1.13.1...v1.14.0) (2026-12-09)
+
+
+### Features
+
+* **shortcuts:** add AskSelection system action ([493fbbf](https://github.com/kora-desktop/cosmic-settings-daemon/commit/493fbbf00b79cd72750bbef341075f76e8bd8b9a))
+* **shortcuts:** let the Chat shortcut ask about the selection ([6d62d44](https://github.com/kora-desktop/cosmic-settings-daemon/commit/6d62d44abbb5326592bb915d4f27616155126a39))
+
 ## [1.13.1](https://github.com/kora-desktop/cosmic-settings-daemon/compare/v1.13.0...v1.13.1) (2026-11-18)
 
 
