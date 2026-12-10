@@ -207,6 +207,8 @@ pub enum System {
     ChatPanel,
     /// Toggles display mode
     DisplayToggle,
+    /// Opens the emoji picker, which types the chosen emoji into the focused text field
+    EmojiPicker,
     /// Opens the home folder in a system default file browser
     HomeFolder,
     /// Switch the currently-active input source
