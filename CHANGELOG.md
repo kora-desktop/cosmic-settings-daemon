@@ -1,3 +1,17 @@
+# [1.15.0](https://github.com/kora-desktop/cosmic-settings-daemon/compare/v1.14.0...v1.15.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **greeter:** skip the greeter sync when it left no state ([c67c6b5](https://github.com/kora-desktop/cosmic-settings-daemon/commit/c67c6b54b8c0f0d117c351381a98206e3e698d48))
+* **shortcuts:** open GNOME Calculator from the calculator key ([bf67891](https://github.com/kora-desktop/cosmic-settings-daemon/commit/bf678917576eb0e3a710d05eb9e03d451a27761a))
+* **shortcuts:** run Kora's apps from the system shortcuts ([2607612](https://github.com/kora-desktop/cosmic-settings-daemon/commit/2607612920ec207b0dbdc3632877641e6688cd52))
+
+
+### Features
+
+* **shortcuts:** add an Emoji picker system action ([c853397](https://github.com/kora-desktop/cosmic-settings-daemon/commit/c853397c6591a2f4286b328216ae488ad4f06428))
+
 # [1.14.0](https://github.com/kora-desktop/cosmic-settings-daemon/compare/v1.13.1...v1.14.0) (2026-12-09)
 
 
