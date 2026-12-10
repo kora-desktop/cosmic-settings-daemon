@@ -375,6 +375,26 @@ impl SettingsDaemon {
     }
 }
 
+/// The config id, key and version that `path`, relative to the config or state
+/// directory, holds. cosmic-config writes a key through a `.atomicwrite` file
+/// beside it; a change to that file is not one to the key, and taking it for one
+/// re-applies the value from before the write.
+fn config_key(path: &std::path::Path) -> Option<(String, String, u64)> {
+    let key = path.file_name()?.to_str()?;
+    if key.starts_with(".atomicwrite") {
+        return None;
+    }
+    let version_dir = path.parent()?;
+    let version = version_dir
+        .file_name()?
+        .to_str()?
+        .strip_prefix('v')?
+        .parse::<u64>()
+        .ok()?;
+    let id = version_dir.parent()?.to_string_lossy();
+    Some((id.into_owned(), key.to_owned(), version))
+}
+
 fn backlight_enumerate() -> io::Result<Vec<udev::Device>> {
     let mut enumerator = udev::Enumerator::new()?;
     enumerator.match_subsystem("backlight")?;
@@ -680,29 +700,12 @@ async fn main() -> ExitCode {
                                         .and_then(|prefix| path.strip_prefix(prefix).ok())?;
                                     (path, true)
                                 };
-                                // really only care about keys
-                                if path.starts_with(".atomicwrite") {
-                                    return None;
-                                }
-
-                                let key = path.file_name().map(|f| f.to_string_lossy())?;
-                                let version = path.parent().and_then(|parent_dir| {
-                                    parent_dir
-                                        .file_name()
-                                        .and_then(|f| f.to_str())
-                                        .and_then(|f| {
-                                            f.strip_prefix('v').and_then(|f| f.parse::<u64>().ok())
-                                        })
-                                })?;
-
-                                let id = path.parent().and_then(|parent_dir| {
-                                    parent_dir.parent().map(|f| f.to_string_lossy())
-                                })?;
+                                let (id, key, version) = config_key(path)?;
 
                                 if is_state {
-                                    Some(Change::State(id.into_owned(), key.into_owned(), version))
+                                    Some(Change::State(id, key, version))
                                 } else {
-                                    Some(Change::Config(id.into_owned(), key.into_owned(), version))
+                                    Some(Change::Config(id, key, version))
                                 }
                             })
                             .collect();
@@ -1023,4 +1026,23 @@ async fn watch_config_message_stream(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::config_key;
+    use std::path::Path;
+
+    #[test]
+    fn config_key_skips_atomic_writes() {
+        assert_eq!(
+            config_key(Path::new("com.system76.CosmicTheme.Mode/v1/is_dark")),
+            Some(("com.system76.CosmicTheme.Mode".into(), "is_dark".into(), 1))
+        );
+        assert_eq!(
+            config_key(Path::new("com.system76.CosmicTheme.Mode/v1/.atomicwriteXa3f")),
+            None
+        );
+        assert_eq!(config_key(Path::new("com.system76.CosmicTheme.Mode/is_dark")), None);
+    }
 }

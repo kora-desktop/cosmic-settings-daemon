@@ -5,6 +5,12 @@
 //! `~/.config/gtk-4.0/icetron/`, the same files and mapping as icetron's own
 //! GTK export, and GTK apps are linked to them rather than to the COSMIC
 //! palette. Without an icetron theme nothing here does anything.
+//!
+//! GTK reads `gtk.css` once, so relinking it on a switch of mode reaches only
+//! apps started afterwards. GTK 4.20 and later parse it again whenever the
+//! color scheme changes, so GTK 4's file holds both modes, the other one under
+//! `@media (prefers-color-scheme)`, and an open app follows the switch. GTK 3
+//! and older GTK 4 skip that block and keep the mode the file was linked for.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -79,7 +85,7 @@ impl Color {
 
 impl Tokens {
     /// libadwaita's named colors, as icetron's GTK export defines them.
-    fn gtk_css(&self) -> String {
+    fn defines(&self) -> Vec<String> {
         let colors = [
             ("accent_color", self.primary),
             ("accent_bg_color", self.primary),
@@ -117,12 +123,35 @@ impl Tokens {
             ("shade_color", self.stroke_subtlest),
             ("scrollbar_outline_color", self.stroke_subtle),
         ];
-        let mut css = String::from("/* Generated from the active icetron theme */\n\n");
-        for (name, color) in colors {
-            css.push_str(&format!("@define-color {name} {};\n", color.css()));
-        }
-        css
+        colors
+            .into_iter()
+            .map(|(name, color)| format!("@define-color {name} {};\n", color.css()))
+            .collect()
     }
+}
+
+const HEADER: &str = "/* Generated from the active icetron theme */\n\n";
+
+/// GTK 3's file for a mode: its colors alone.
+fn gtk3_css(mode: &Tokens) -> String {
+    let mut css = String::from(HEADER);
+    css.extend(mode.defines());
+    css
+}
+
+/// GTK 4's file for a mode: its colors, and the other mode's for when the
+/// color scheme is the other.
+fn gtk4_css(mode: &Tokens, other: &Tokens, other_scheme: &str) -> String {
+    let mut css = gtk3_css(mode);
+    css.push_str(&format!(
+        "\n@media (prefers-color-scheme: {other_scheme}) {{\n"
+    ));
+    for define in other.defines() {
+        css.push_str("  ");
+        css.push_str(&define);
+    }
+    css.push_str("}\n");
+    css
 }
 
 /// Write the active icetron theme's GTK CSS for both color modes; `false`
@@ -146,35 +175,48 @@ pub fn export() -> bool {
 fn export_in(theme: &Path, config: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let dir = export_dir(config);
     std::fs::create_dir_all(&dir)?;
-    for mode in ["dark", "light"] {
+    let tokens = |mode: &str| -> Result<Tokens, Box<dyn std::error::Error>> {
         let ron = std::fs::read_to_string(theme.join(format!("{mode}.ron")))?;
-        let tokens: Tokens = ron::from_str(&ron)?;
-        let css = dir.join(format!("{mode}.css"));
-        let tmp = dir.join(format!(".{mode}.css~"));
-        std::fs::write(&tmp, tokens.gtk_css())?;
-        std::fs::rename(&tmp, &css)?;
+        Ok(ron::from_str(&ron)?)
+    };
+    let (dark, light) = (tokens("dark")?, tokens("light")?);
+    for (name, css) in [
+        (GTK3[0], gtk3_css(&dark)),
+        (GTK3[1], gtk3_css(&light)),
+        (GTK4[0], gtk4_css(&dark, &light, "light")),
+        (GTK4[1], gtk4_css(&light, &dark, "dark")),
+    ] {
+        let tmp = dir.join(format!(".{name}~"));
+        std::fs::write(&tmp, css)?;
+        std::fs::rename(&tmp, dir.join(name))?;
     }
     Ok(())
 }
 
-/// The exported CSS for a color mode, if there is one.
-pub fn css(is_dark: bool) -> Option<PathBuf> {
+/// The export's files for GTK 3 and for GTK 4, dark then light.
+const GTK3: [&str; 2] = ["dark.css", "light.css"];
+const GTK4: [&str; 2] = ["gtk4-dark.css", "gtk4-light.css"];
+
+/// The exported CSS for a color mode, GTK 4's then GTK 3's, if there is one.
+pub fn css(is_dark: bool) -> Option<[PathBuf; 2]> {
     css_in(&dirs::config_dir()?, is_dark)
 }
 
-fn css_in(config: &Path, is_dark: bool) -> Option<PathBuf> {
-    let css = export_dir(config).join(if is_dark { "dark.css" } else { "light.css" });
-    css.is_file().then_some(css)
+fn css_in(config: &Path, is_dark: bool) -> Option<[PathBuf; 2]> {
+    let mode = usize::from(!is_dark);
+    let css = [GTK4[mode], GTK3[mode]].map(|name| export_dir(config).join(name));
+    css.iter().all(|css| css.is_file()).then_some(css)
 }
 
-/// Link GTK 3 and 4's `gtk.css` to `css`. A `gtk.css` that is neither this
-/// export's nor COSMIC's is kept as `gtk.css.bak`, as COSMIC's export keeps it.
-pub fn apply(css: &Path) -> io::Result<()> {
+/// Link GTK 4's and GTK 3's `gtk.css` to `css`. A `gtk.css` that is neither
+/// this export's nor COSMIC's is kept as `gtk.css.bak`, as COSMIC's export
+/// keeps it.
+pub fn apply(css: &[PathBuf; 2]) -> io::Result<()> {
     apply_in(&config()?, css)
 }
 
-fn apply_in(config: &Path, css: &Path) -> io::Result<()> {
-    for dest in gtk_css(config) {
+fn apply_in(config: &Path, css: &[PathBuf; 2]) -> io::Result<()> {
+    for (dest, css) in gtk_css(config).into_iter().zip(css) {
         std::fs::create_dir_all(dest.parent().unwrap_or(config))?;
         if links_into(&dest, &export_dir(config)) || links_into(&dest, &cosmic_dir(config)) {
             std::fs::remove_file(&dest)?;
@@ -262,8 +304,9 @@ mod tests {
     fn export(config: &Path) {
         let dir = export_dir(config);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("dark.css"), "dark").unwrap();
-        std::fs::write(dir.join("light.css"), "light").unwrap();
+        for name in GTK3.into_iter().chain(GTK4) {
+            std::fs::write(dir.join(name), name).unwrap();
+        }
     }
 
     #[test]
@@ -276,10 +319,14 @@ mod tests {
 
         let dark = css_in(config, true).unwrap();
         apply_in(config, &dark).unwrap();
-        for gtk in ["gtk-4.0", "gtk-3.0"] {
-            let css = config.join(gtk).join("gtk.css");
-            assert_eq!(std::fs::read_link(&css).unwrap(), dark);
-        }
+        assert_eq!(
+            std::fs::read_link(config.join("gtk-4.0/gtk.css")).unwrap(),
+            export_dir(config).join("gtk4-dark.css")
+        );
+        assert_eq!(
+            std::fs::read_link(config.join("gtk-3.0/gtk.css")).unwrap(),
+            export_dir(config).join("dark.css")
+        );
         assert_eq!(
             std::fs::read_to_string(config.join("gtk-3.0/gtk.css.bak")).unwrap(),
             "@import 'colors.css';"
@@ -290,7 +337,7 @@ mod tests {
         apply_in(config, &light).unwrap();
         assert_eq!(
             std::fs::read_link(config.join("gtk-3.0/gtk.css")).unwrap(),
-            light
+            light[1]
         );
         assert!(config.join("gtk-3.0/gtk.css.bak").exists());
 
@@ -368,11 +415,33 @@ mod tests {
         }
 
         export_in(&theme, &config).unwrap();
-        let dark = std::fs::read_to_string(css_in(&config, true).unwrap()).unwrap();
-        assert!(dark.contains("@define-color accent_color #ff0000;\n"));
-        assert!(dark.contains("@define-color window_bg_color #000000;\n"));
-        let light = std::fs::read_to_string(css_in(&config, false).unwrap()).unwrap();
-        assert!(light.contains("@define-color accent_bg_color #800000;\n"));
+        let [gtk4_dark, gtk3_dark] = css_in(&config, true)
+            .map(|css| css.map(|css| std::fs::read_to_string(css).unwrap()))
+            .unwrap();
+        let [gtk4_light, gtk3_light] = css_in(&config, false)
+            .map(|css| css.map(|css| std::fs::read_to_string(css).unwrap()))
+            .unwrap();
+        assert!(gtk3_dark.contains("@define-color accent_color #ff0000;\n"));
+        assert!(gtk3_dark.contains("@define-color window_bg_color #000000;\n"));
+        assert!(gtk3_light.contains("@define-color accent_bg_color #800000;\n"));
+        // GTK 3 cannot parse a media query: its files hold one mode each.
+        assert!(!gtk3_dark.contains("@media") && !gtk3_light.contains("@media"));
+
+        // GTK 4's file is the mode's colors, then the other mode's for when an
+        // open app is switched to it.
+        let light_colors: String = gtk3_light
+            .lines()
+            .filter(|line| line.starts_with("@define-color"))
+            .map(|line| format!("  {line}\n"))
+            .collect();
+        assert_eq!(
+            gtk4_dark,
+            format!("{gtk3_dark}\n@media (prefers-color-scheme: light) {{\n{light_colors}}}\n")
+        );
+        assert!(gtk4_light.starts_with(&gtk3_light));
+        assert!(gtk4_light.contains(
+            "@media (prefers-color-scheme: dark) {\n  @define-color accent_color #ff0000;\n"
+        ));
         assert_eq!(
             Color {
                 r: 1.0,
