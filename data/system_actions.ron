@@ -14,16 +14,17 @@
     BrightnessDown: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon DecreaseDisplayBrightness",
     /// Increases screen brightness
     BrightnessUp: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon IncreaseDisplayBrightness",
-    /// Opens whichever calculator the distribution ships
-    Calculator: "gnome-calculator || kcalc || galculator",
+    /// Opens GNOME Calculator, which Kora ships, in the active workspace
+    Calculator: "case \"$COSMIC_WORKSPACES\" in 1|true|yes|on) exec kora-launch -- gtk-launch org.gnome.Calculator.desktop ;; *) exec gtk-launch org.gnome.Calculator.desktop ;; esac",
     /// Toggles display mode
     DisplayToggle: "cosmic-osd display",
     /// Opens Kora's emoji picker over the focused window, or closes it
     EmojiPicker: "kora-panel emoji",
     /// Switch between input sources
     InputSourceSwitch: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon InputSourceSwitch",
-    /// Opens the home folder in a system default file browser
-    HomeFolder: "xdg-open ~",
+    /// Opens Files, which starts in the home folder. It is an app, so it starts the way
+    /// ChatPanel starts Chord: in the active workspace, whose home it then shows.
+    HomeFolder: "case \"$COSMIC_WORKSPACES\" in 1|true|yes|on) exec kora-launch -- gtk-launch inc.kora.explorer.desktop ;; *) exec gtk-launch inc.kora.explorer.desktop ;; esac",
     /// Logs out
     LogOut: "cosmic-osd log-out",
     /// Decreases keyboard brightness
@@ -32,8 +33,8 @@
     KeyboardBrightnessUp: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon IncreaseKeyboardBrightness",
     /// Turns the keyboard backlight off, or back on at its last level
     KeyboardBrightnessToggle: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon ToggleKeyboardBacklight",
-    /// Opens the launcher
-    Launcher: "cosmic-launcher",
+    /// Opens the launcher, which on Kora is Spotlight
+    Launcher: "kora-launcher spotlight",
     /// Locks the screen
     LockScreen: "loginctl lock-session",
     /// Mutes the active output device
@@ -56,16 +57,17 @@
     Suspend: "systemctl suspend",
     /// Toggles the screen reader
     ScreenReader: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon ScreenReader",
-    /// Opens the system default terminal
-    Terminal: "cosmic-term",
+    /// Opens Terminal in the active workspace, as ChatPanel opens Chord
+    Terminal: "case \"$COSMIC_WORKSPACES\" in 1|true|yes|on) exec kora-launch -- gtk-launch kora-term.desktop ;; *) exec gtk-launch kora-term.desktop ;; esac",
     /// Toggles touchpad on/off
     TouchpadToggle: "cosmic-osd touchpad",
     /// Lowers the volume of the active output device
     VolumeLower: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon VolumeDown",
     /// Raises the volume of the active output device
     VolumeRaise: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon VolumeUp",
-    /// Opens the system default web browser
-    WebBrowser: "xdg-open http://",
+    /// Opens the default web browser. With workspaces that is the active workspace's choice,
+    /// so it is read inside, where gtk-launch hands the browser over to start as itself.
+    WebBrowser: "case \"$COSMIC_WORKSPACES\" in 1|true|yes|on) exec kora-launch -- sh -c 'exec gtk-launch \"$(xdg-settings get default-web-browser)\"' ;; *) exec gtk-launch \"$(xdg-settings get default-web-browser)\" ;; esac",
     /// Opens the (alt+tab) window switcher (AgentOS)
     WindowSwitcher: "kora-launcher alt-tab",
     /// Opens the (alt+shift+tab) window switcher (AgentOS)
