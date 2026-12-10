@@ -1,3 +1,11 @@
+## [1.15.1](https://github.com/kora-desktop/cosmic-settings-daemon/compare/v1.15.0...v1.15.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **theme:** ignore cosmic-config's temporary files when watching config ([b1bfb34](https://github.com/kora-desktop/cosmic-settings-daemon/commit/b1bfb34f7226b164b372ad33bb95c2e6186b901d))
+* **theme:** switch open GTK 4 apps between light and dark ([41bb337](https://github.com/kora-desktop/cosmic-settings-daemon/commit/41bb3370aa8d142764f099548ef2c28c00e56f77))
+
 # [1.15.0](https://github.com/kora-desktop/cosmic-settings-daemon/compare/v1.14.0...v1.15.0) (2026-12-10)
 
 
