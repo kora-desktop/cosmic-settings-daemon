@@ -1,12 +1,27 @@
+use std::path::PathBuf;
 use std::time::Duration;
 
-use cosmic_config::CosmicConfigEntry;
+use cosmic_config::{Config, CosmicConfigEntry};
 use cosmic_dbus_a11y::*;
 use cosmic_settings_daemon_config::greeter;
 
 pub fn sync_with_greeter() -> anyhow::Result<()> {
+    sync_from(greeter::GreeterAccessibilityState::path())
+}
+
+/// Apply what the greeter left in `dir`. A greeter that offers no accessibility
+/// switches leaves no folder: nothing to apply, and nothing to create under `/run`.
+fn sync_from(dir: PathBuf) -> anyhow::Result<()> {
+    if !dir.is_dir() {
+        log::debug!("no greeter state at {}", dir.display());
+        return Ok(());
+    }
     log::trace!("syncing with greeter...");
-    let helper = greeter::GreeterAccessibilityState::config()?;
+    let helper = Config::with_custom_path(
+        cosmic_settings_daemon_config::NAME,
+        greeter::GreeterAccessibilityState::VERSION,
+        dir,
+    )?;
     let state = match greeter::GreeterAccessibilityState::get_entry(&helper) {
         Ok(s) => s,
         Err((errs, s)) => {
@@ -48,4 +63,17 @@ pub fn sync_with_greeter() -> anyhow::Result<()> {
     log::trace!("applied greeter state");
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_greeter_that_left_no_state_is_nothing_to_sync() {
+        let run = tempfile::tempdir().unwrap();
+        let dir = run.path().join("cosmic-greeter");
+        sync_from(dir.clone()).unwrap();
+        assert!(!dir.exists());
+    }
 }
