@@ -33,6 +33,7 @@ const PROGRAMS: &[(&str, &str)] = &[
 const DESKTOP_FILES: &[(&str, &str)] = &[
     ("inc.kora.Chord.desktop", "chord"),
     ("inc.kora.explorer.desktop", "kora-explorer"),
+    ("org.gnome.Calculator.desktop", "gnome-calculator"),
     ("kora-term.desktop", "kora-term"),
     (DEFAULT_BROWSER, "firefox"),
 ];
@@ -154,6 +155,7 @@ fn apps_open_in_the_active_workspace() {
     for (action, desktop) in [
         (System::Terminal, "kora-term.desktop"),
         (System::HomeFolder, "inc.kora.explorer.desktop"),
+        (System::Calculator, "org.gnome.Calculator.desktop"),
     ] {
         let start = format!("gtk-launch {desktop}");
         assert_eq!(
@@ -191,9 +193,7 @@ fn apps_open_in_the_active_workspace() {
 }
 
 #[test]
-fn kora_has_one_launcher_and_no_calculator() {
+fn kora_has_one_launcher() {
     let actions = shipped();
     assert_eq!(actions[&System::Launcher], actions[&System::Spotlight]);
-    // The compositor binds no key to it either.
-    assert!(!actions.contains_key(&System::Calculator));
 }

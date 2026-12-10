@@ -14,7 +14,8 @@
     BrightnessDown: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon DecreaseDisplayBrightness",
     /// Increases screen brightness
     BrightnessUp: "busctl --user call com.system76.CosmicSettingsDaemon /com/system76/CosmicSettingsDaemon com.system76.CosmicSettingsDaemon IncreaseDisplayBrightness",
-    // Calculator has no command: Kora ships no calculator, and its key is not bound.
+    /// Opens GNOME Calculator, which Kora ships, in the active workspace
+    Calculator: "case \"$COSMIC_WORKSPACES\" in 1|true|yes|on) exec kora-launch -- gtk-launch org.gnome.Calculator.desktop ;; *) exec gtk-launch org.gnome.Calculator.desktop ;; esac",
     /// Toggles display mode
     DisplayToggle: "cosmic-osd display",
     /// Switch between input sources
