@@ -155,6 +155,9 @@ pub enum Action {
     /// Execute a command with any given arguments
     Spawn(String),
 
+    /// Hold to ask Kora by voice; releasing sends the question
+    AskKoraByVoice,
+
     /// Hold to dictate into the focused text field; releasing finishes
     SpeechToText,
 
@@ -378,6 +381,13 @@ mod tests {
         let action: Action = ron::from_str("SpeechToText").unwrap();
         assert_eq!(action, Action::SpeechToText);
         assert_eq!(ron::to_string(&action).unwrap(), "SpeechToText");
+    }
+
+    #[test]
+    fn ask_kora_by_voice_round_trips_through_ron() {
+        let action: Action = ron::from_str("AskKoraByVoice").unwrap();
+        assert_eq!(action, Action::AskKoraByVoice);
+        assert_eq!(ron::to_string(&action).unwrap(), "AskKoraByVoice");
     }
 
     #[test]
