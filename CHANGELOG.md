@@ -1,3 +1,15 @@
+# [1.16.0](https://github.com/kora-desktop/cosmic-settings-daemon/compare/v1.15.1...v1.16.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* end at sign-out instead of starting again [skip ci] ([84e1787](https://github.com/kora-desktop/cosmic-settings-daemon/commit/84e1787213b9bd30de20bc0bbada6aeba465a786))
+
+
+### Features
+
+* **shortcuts:** add the AskKoraByVoice action ([c956204](https://github.com/kora-desktop/cosmic-settings-daemon/commit/c95620430149e778dbfb100bd82370ad62d6b48d))
+
 ## [1.15.1](https://github.com/kora-desktop/cosmic-settings-daemon/compare/v1.15.0...v1.15.1) (2026-12-10)
 
 
