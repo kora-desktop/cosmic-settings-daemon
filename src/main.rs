@@ -9,16 +9,14 @@ use notify::event::ModifyKind;
 use notify::{EventKind, Watcher};
 use std::collections::{HashMap, HashSet};
 use std::io;
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use theme::watch_theme;
 use tokio::io::Interest;
 use tokio::io::unix::AsyncFd;
-use tokio::signal::unix::SignalKind;
 use tokio::sync::RwLock;
 use tokio::task;
 use tokio_stream::StreamExt;
@@ -39,6 +37,7 @@ mod logind_session;
 mod offline_tz;
 mod pipewire;
 mod session_config;
+mod shutdown;
 mod theme;
 mod time;
 mod timezone;
@@ -527,11 +526,6 @@ pub enum Change {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    let restart_signal = Arc::new(AtomicBool::new(false));
-    let current_exe = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.canonicalize().ok());
-
     // Diagnostic one-shots: resolve and print the geographic timezone, then exit
     // without claiming the D-Bus name, so they are safe to run beside the live
     // daemon.
@@ -576,26 +570,8 @@ async fn main() -> ExitCode {
             .await;
     }
 
-    let signal_term_fut = std::pin::pin!({
-        let restart_signal = Arc::clone(&restart_signal);
-        let sigint = tokio::signal::unix::signal(SignalKind::interrupt()).ok();
-        let sigterm = tokio::signal::unix::signal(SignalKind::terminate()).ok();
-        let sighup = tokio::signal::unix::signal(SignalKind::hangup()).ok();
-        async move {
-            let Some(((mut sigint, mut sigterm), mut sighup)) = sigint.zip(sigterm).zip(sighup)
-            else {
-                return futures::future::pending().await;
-            };
-
-            tokio::select! {
-                _ = sigint.recv() => {}
-                _ = sigterm.recv() => {}
-                _ = sighup.recv() => {
-                    restart_signal.store(true, Ordering::Relaxed);
-                }
-            }
-        }
-    });
+    let shutdown = shutdown::Shutdown::watch();
+    let shutdown_clone = shutdown.clone();
 
     let log_format = tracing_subscriber::fmt::format()
         .pretty()
@@ -736,7 +712,7 @@ async fn main() -> ExitCode {
                 kbd_backlight: kbd_backlight.clone(),
                 watched_configs: watched_configs.clone(),
                 watched_states: watched_states.clone(),
-                wayland_sender: wayland::run(),
+                wayland_sender: wayland::run(shutdown_clone.clone()),
             };
 
             let connection = zbus::connection::Builder::session()?
@@ -779,7 +755,10 @@ async fn main() -> ExitCode {
                     } else {
                         break;
                     }
-                    tokio::time::sleep(sleep).await;
+                    tokio::select! {
+                        () = tokio::time::sleep(sleep) => {}
+                        _ = theme_cancel_rx.recv() => break,
+                    }
                     sleep = sleep.saturating_mul(2);
                 }
             });
@@ -904,7 +883,7 @@ async fn main() -> ExitCode {
             });
 
             futures::future::join(theme_watcher_fut, async move {
-                futures::future::select(signal_term_fut, main_fut).await;
+                futures::future::select(std::pin::pin!(shutdown_clone.asked()), main_fut).await;
                 _ = theme_cancel_tx.send(()).await;
             })
             .await;
@@ -913,10 +892,7 @@ async fn main() -> ExitCode {
         })
         .await;
 
-    ExitCode::from(if restart_signal.load(Ordering::Relaxed) {
-        if let Some(current_exe) = current_exe {
-            _ = std::process::Command::new(current_exe).exec();
-        }
+    ExitCode::from(if shutdown.restart_if_asked().is_err() {
         1
     } else if let Err(why) = result {
         eprintln!("cosmic-settings-daemon failed: {why}");
@@ -1040,9 +1016,14 @@ mod tests {
             Some(("com.system76.CosmicTheme.Mode".into(), "is_dark".into(), 1))
         );
         assert_eq!(
-            config_key(Path::new("com.system76.CosmicTheme.Mode/v1/.atomicwriteXa3f")),
+            config_key(Path::new(
+                "com.system76.CosmicTheme.Mode/v1/.atomicwriteXa3f"
+            )),
             None
         );
-        assert_eq!(config_key(Path::new("com.system76.CosmicTheme.Mode/is_dark")), None);
+        assert_eq!(
+            config_key(Path::new("com.system76.CosmicTheme.Mode/is_dark")),
+            None
+        );
     }
 }

@@ -43,16 +43,15 @@ pub async fn sync_locale1(mut rx: Receiver<()>) -> anyhow::Result<()> {
     loop {
         if let Err(err) = tokio::select! {
             received = rx.recv() => {
-                if received.is_some() {
-                    sync_cosmic_to_locale1(&config, &proxy).await
-                } else {
-                    Ok(())
+                if received.is_none() {
+                    return Ok(());
                 }
+                sync_cosmic_to_locale1(&config, &proxy).await
             },
-            _ = model_stream.next() => sync_locale1_to_cosmic(&config, &proxy).await,
-            _ = layout_stream.next() => sync_locale1_to_cosmic(&config, &proxy).await,
-            _ = variant_stream.next() => sync_locale1_to_cosmic(&config, &proxy).await,
-            _ = options_stream.next() => sync_locale1_to_cosmic(&config, &proxy).await,
+            Some(_) = model_stream.next() => sync_locale1_to_cosmic(&config, &proxy).await,
+            Some(_) = layout_stream.next() => sync_locale1_to_cosmic(&config, &proxy).await,
+            Some(_) = variant_stream.next() => sync_locale1_to_cosmic(&config, &proxy).await,
+            Some(_) = options_stream.next() => sync_locale1_to_cosmic(&config, &proxy).await,
         } {
             log::error!("Failed to sync xkb_config with systemd-localed: {}", err);
         };
