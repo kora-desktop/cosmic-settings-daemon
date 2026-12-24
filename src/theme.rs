@@ -451,16 +451,13 @@ pub async fn watch_theme(
                     set_gnome_desktop_interface(theme_mode.is_dark);
                 }
             }
-            location_update = location_updates.next() => {
+            // An ended stream is ready every time, which would keep this loop from ever waiting.
+            Some(location_result) = location_updates.next() => {
                 if override_until_next {
                     continue;
                 }
                 // set the next timer
                 // update the theme if necessary
-                let Some(location_result) = location_update else {
-                    continue;
-                };
-
                 let Ok(new_timezone) = location_result else {
                     continue;
                 };
@@ -514,11 +511,7 @@ pub async fn watch_theme(
                     set_gnome_desktop_interface(theme_mode.is_dark);
                 }
             }
-            time_change = time_changes.next() => {
-                let Some(time_change) = time_change else {
-                    continue;
-                };
-
+            Some(time_change) = time_changes.next() => {
                 // Suspend/resume and wall-clock steps (NTP, manual) do not advance tokio's
                 // monotonic `Instant` the same way. Recompute sunrise/sunset instants so the next
                 // sleep deadline and current day/night evaluation match wall-clock time.

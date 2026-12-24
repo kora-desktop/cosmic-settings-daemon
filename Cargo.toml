@@ -63,6 +63,7 @@ futures = "0.3.31"
 futures-util = "0.3.31"
 geonames = { path = "geonames" }
 libcosmic = { git = "https://github.com/pop-os/libcosmic", default-features = false }
+libc = "0.2"
 locale1 = { git = "https://github.com/pop-os/dbus-settings-bindings" }
 log = "0.4.28"
 memoize = "0.5.1"

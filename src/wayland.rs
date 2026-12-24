@@ -2,17 +2,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use crate::session_config::{self, AgentosSessionConfigV1};
+use crate::shutdown::Shutdown;
 use calloop_wayland_source::WaylandSource;
 use cctk::cosmic_protocols::keyboard_layout::v1::client::zcosmic_keyboard_layout_v1::ZcosmicKeyboardLayoutV1;
 use cctk::keyboard_layout::{KeyboardLayoutHandler, KeyboardLayoutState};
 use cctk::sctk::registry::{ProvidesRegistryState, RegistryState};
 use cctk::sctk::seat::{Capability, SeatHandler, SeatState};
 use cctk::sctk::{self};
+use cctk::wayland_client::backend::WaylandError;
 use cctk::wayland_client::globals::registry_queue_init;
 use cctk::wayland_client::protocol::{wl_keyboard, wl_seat};
 use cctk::wayland_client::{Connection, QueueHandle, delegate_noop};
 use cosmic_comp_config::XkbConfig;
 use cosmic_config::ConfigGet;
+use std::error::Error;
+use std::io;
 use std::thread;
 use std::time::Duration;
 
@@ -23,14 +27,25 @@ pub enum Cmd {
 const CONNECT_ATTEMPTS: u32 = 30;
 const CONNECT_RETRY_DELAY: Duration = Duration::from_secs(2);
 
-pub fn run() -> calloop::channel::Sender<Cmd> {
+pub fn run(shutdown: Shutdown) -> calloop::channel::Sender<Cmd> {
     let (sender, channel) = calloop::channel::channel();
 
     // Only `Cmd::InputSourceSwitch` needs Wayland; the D-Bus surface (volume,
     // brightness) does not. Never unwrap here -- a compositor that is merely
     // slow to start would take the whole daemon down with it.
     thread::spawn(move || match connect_with_retry() {
-        Some(conn) => thread(conn, channel),
+        Some(conn) => {
+            let Err(why) = thread(conn.clone(), channel) else {
+                return;
+            };
+            // An error of ours costs layout switching alone. A closed connection means the
+            // session is over.
+            if conn.protocol_error().is_none() && is_closed(&*why) {
+                shutdown.compositor_lost();
+            } else {
+                log::error!("the Wayland connection failed: {why}");
+            }
+        }
         None => log::error!(
             "no Wayland compositor after {CONNECT_ATTEMPTS} attempts; \
              keyboard layout switching is unavailable for this session"
@@ -38,6 +53,21 @@ pub fn run() -> calloop::channel::Sender<Cmd> {
     });
 
     sender
+}
+
+/// The event loop wraps the socket's error in its own, so this looks at every cause.
+fn is_closed(why: &(dyn Error + 'static)) -> bool {
+    std::iter::successors(Some(why), |&why| why.source())
+        .filter_map(|why| match why.downcast_ref() {
+            Some(WaylandError::Io(why)) => Some(why),
+            _ => why.downcast_ref::<io::Error>(),
+        })
+        .any(|why| {
+            matches!(
+                why.kind(),
+                io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset
+            )
+        })
 }
 
 fn connect_with_retry() -> Option<Connection> {
@@ -182,8 +212,8 @@ impl SeatHandler for AppData {
     }
 }
 
-fn thread(conn: Connection, channel: calloop::channel::Channel<Cmd>) {
-    let (globals, event_queue) = registry_queue_init(&conn).unwrap();
+fn thread(conn: Connection, channel: calloop::channel::Channel<Cmd>) -> Result<(), Box<dyn Error>> {
+    let (globals, event_queue) = registry_queue_init(&conn)?;
     let qh: QueueHandle<AppData> = event_queue.handle();
     let registry_state = RegistryState::new(&globals);
     let seat_state = SeatState::new(&globals, &qh);
@@ -241,8 +271,9 @@ fn thread(conn: Connection, channel: calloop::channel::Channel<Cmd>) {
         session_config,
     };
     while app_data.running {
-        event_loop.dispatch(None, &mut app_data).unwrap();
+        event_loop.dispatch(None, &mut app_data)?;
     }
+    Ok(())
 }
 
 sctk::delegate_registry!(AppData);
