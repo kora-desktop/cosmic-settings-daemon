@@ -49,6 +49,20 @@ fn start_bus(dir: &Path) -> (Process, String) {
     (Process(bus), address.trim().to_owned())
 }
 
+/// The daemon loads libwayland while it runs, and a Nix build has it on no default path.
+fn library_path() -> String {
+    let found = Command::new("pkg-config")
+        .args(["--variable=libdir", "wayland-client"])
+        .output()
+        .map(|found| String::from_utf8_lossy(&found.stdout).trim().to_owned());
+    [std::env::var("LD_LIBRARY_PATH").ok(), found.ok()]
+        .into_iter()
+        .flatten()
+        .filter(|path| !path.is_empty())
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
 struct Session {
     daemon: Process,
     compositor: UnixListener,
@@ -85,6 +99,7 @@ impl Session {
             .env("XDG_RUNTIME_DIR", dir.path())
             .env("WAYLAND_DISPLAY", "wayland-1")
             .env_remove("WAYLAND_SOCKET")
+            .env("LD_LIBRARY_PATH", library_path())
             .env("DBUS_SESSION_BUS_ADDRESS", session_address)
             .env("DBUS_SYSTEM_BUS_ADDRESS", system_address)
             .stderr(Stdio::null())
